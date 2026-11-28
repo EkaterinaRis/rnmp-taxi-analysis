@@ -23,5 +23,5 @@ while True:
 
         print(json.dumps(record))
 
-        producer.send(topic="sensors",value=json.dumps(record).encode("utf-8"))
+        producer.send(topic="rides",value=json.dumps(record).encode("utf-8"))
         time.sleep(random.uniform(0.5, 2.0))

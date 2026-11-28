@@ -2,7 +2,7 @@ import sys
 from kafka import KafkaConsumer
 
 bootstrap_servers = 'localhost:9092'
-topic = sys.argv[1] if len(sys.argv) > 1 else 'sensors'
+topic = sys.argv[1] if len(sys.argv) > 1 else 'rides'
 
 consumer = KafkaConsumer(topic,
                          bootstrap_servers=bootstrap_servers,
