@@ -47,7 +47,7 @@ public final class Common {
                 .setBootstrapServers(bootstrap)
                 .setTopics("rides")
                 .setGroupId(groupId)
-                .setStartingOffsets(OffsetsInitializer.latest())
+                .setStartingOffsets(OffsetsInitializer.earliest())
                 .setDeserializer(new TaxiDeserializer())
                 .build();
     }

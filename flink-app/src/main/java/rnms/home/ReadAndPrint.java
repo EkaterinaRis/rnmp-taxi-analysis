@@ -14,7 +14,9 @@ public class ReadAndPrint {
                 WatermarkStrategy.noWatermarks(),   
                 "rides");
 
-        clicks.filter(e -> e.PULocationID == 126 || e.DOLocationID == 126).print();
+        clicks.print();
+    //            .filter(e -> e.PULocationID == 126 || e.DOLocationID == 126)
+
         env.execute("Step 1 - read and print");
     }
 }
