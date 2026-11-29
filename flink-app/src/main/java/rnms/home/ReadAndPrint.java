@@ -14,7 +14,7 @@ public class ReadAndPrint {
         DataStream<TaxiEvent> rides = env.fromSource(
                 Common.taxiSource(Common.bootstrap(args), "demo-step1"),
                 WatermarkStrategy
-                        .<TaxiEvent>forBoundedOutOfOrderness(Duration.ofHours(1))
+                        .<TaxiEvent>forBoundedOutOfOrderness(Duration.ofMinutes(15))
                         .withTimestampAssigner((event, timestamp) -> event.timestamp),
                 "rides");
 
