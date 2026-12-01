@@ -27,9 +27,7 @@ public class SlidingTrafficTrends {
         }
     }
 
-    public static class TrafficAggregator
-            implements AggregateFunction<
-                    TaxiEvent, TrafficStats, TrafficStats> {
+    public static class TrafficAggregator implements AggregateFunction<TaxiEvent, TrafficStats, TrafficStats> {
 
         @Override
         public TrafficStats createAccumulator() {
@@ -57,19 +55,11 @@ public class SlidingTrafficTrends {
         }
     }
 
-    public static class AddWindowInfo
-            extends ProcessWindowFunction<
-                    TrafficStats, String, Integer, TimeWindow> {
+    public static class AddWindowInfo extends ProcessWindowFunction<TrafficStats, String, Integer, TimeWindow> {
 
         @Override
-        public void process(
-                Integer location,
-                Context ctx,
-                Iterable<TrafficStats> results,
-                Collector<String> out) {
-
+        public void process(Integer location, Context ctx, Iterable<TrafficStats> results, Collector<String> out) {
             TrafficStats s = results.iterator().next();
-
             out.collect(String.format(Locale.US,
                     "{\"locationId\":%d," +
                     "\"windowStart\":%d," +
@@ -88,10 +78,7 @@ public class SlidingTrafficTrends {
     public static void main(String[] args) throws Exception {
 
         String bootstrap = Common.bootstrap(args);
-
-        StreamExecutionEnvironment env =
-                StreamExecutionEnvironment.getExecutionEnvironment();
-
+        StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
         WatermarkStrategy<TaxiEvent> watermarks =
                 WatermarkStrategy
                         .<TaxiEvent>forBoundedOutOfOrderness(
@@ -116,11 +103,7 @@ public class SlidingTrafficTrends {
                 );
 
         trends.print();
-
-        trends.sinkTo(
-                Common.stringSink(bootstrap, "taxi-trends")
-        );
-
+        trends.sinkTo(Common.stringSink(bootstrap, "taxi-trends"));
         env.execute("Sliding Taxi Traffic Trends");
     }
 }

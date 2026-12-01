@@ -28,17 +28,20 @@ public class AirportActivity {
         public String direction;
         public double revenue;
         public double distance;
+        public long timestamp;
 
         public AirportEvent() {}
 
         public AirportEvent(int airportId,
                             String direction,
                             double revenue,
-                            double distance) {
+                            double distance,
+                            long timestamp) {
             this.airportId = airportId;
             this.direction = direction;
             this.revenue = revenue;
             this.distance = distance;
+            this.timestamp=timestamp;
         }
     }
 
@@ -56,7 +59,8 @@ public class AirportActivity {
                         e.PULocationID,
                         "AIRPORT_PICKUP",
                         e.total_amount,
-                        e.trip_distance
+                        e.trip_distance,
+                        e.timestamp
                 ));
             }
 
@@ -65,7 +69,8 @@ public class AirportActivity {
                         e.DOLocationID,
                         "AIRPORT_DROPOFF",
                         e.total_amount,
-                        e.trip_distance
+                        e.trip_distance,
+                        e.timestamp
                 ));
             }
         }
@@ -187,7 +192,13 @@ public class AirportActivity {
                 .filter(e ->
                         Double.isFinite(e.total_amount) &&
                         Double.isFinite(e.trip_distance))
-                .process(new AirportMapper());
+                .process(new AirportMapper())
+                .assignTimestampsAndWatermarks(
+                    WatermarkStrategy
+                    .<AirportEvent>forBoundedOutOfOrderness(Duration.ofHours(1))
+                    .withTimestampAssigner((e, ts) -> e.timestamp)
+                    .withIdleness(Duration.ofSeconds(10))
+                );
 
         DataStream<String> activity = airportEvents
         .keyBy(new KeySelector<AirportEvent, Tuple2<Integer, String>>() {

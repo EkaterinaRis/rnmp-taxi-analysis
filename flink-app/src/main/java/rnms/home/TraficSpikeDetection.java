@@ -17,64 +17,40 @@ public class TraficSpikeDetection {
     static final long WINDOW_MS = 5 * 60 * 1000L;
     static final long THRESHOLD = 10;
 
-    public static class Detector
-            extends KeyedProcessFunction<Integer, TaxiEvent, String> {
+    public static class Detector extends KeyedProcessFunction<Integer, TaxiEvent, String> {
 
         private transient MapState<Long, Long> counts;
 
         @Override
         public void open(OpenContext ctx) {
-
             counts = getRuntimeContext().getMapState(
-                    new MapStateDescriptor<>(
-                            "ride-counts",
-                            Long.class,
-                            Long.class
-                    )
+                    new MapStateDescriptor<>("ride-counts", Long.class, Long.class)
             );
         }
 
         @Override
-        public void processElement(
-                TaxiEvent e,
-                Context ctx,
-                Collector<String> out) throws Exception {
+        public void processElement(TaxiEvent e, Context ctx, Collector<String> out) throws Exception {
 
-            long windowStart =
-                    Math.floorDiv(e.timestamp, WINDOW_MS) * WINDOW_MS;
-
+            long windowStart = Math.floorDiv(e.timestamp, WINDOW_MS) * WINDOW_MS;
             long windowEnd = windowStart + WINDOW_MS;
 
-            // Do not accept events from already completed windows.
-            if (windowEnd - 1 <=
-                    ctx.timerService().currentWatermark()) {
-                return;
-            }
+            if (windowEnd - 1 <= ctx.timerService().currentWatermark()) {return;}
 
             Long count = counts.get(windowEnd);
 
             if (count == null) {
                 count = 0L;
-
-                ctx.timerService()
-                        .registerEventTimeTimer(windowEnd);
+                ctx.timerService().registerEventTimeTimer(windowEnd);
             }
-
             counts.put(windowEnd, count + 1);
         }
 
         @Override
-        public void onTimer(
-                long timestamp,
-                OnTimerContext ctx,
-                Collector<String> out) throws Exception {
+        public void onTimer(long timestamp, OnTimerContext ctx, Collector<String> out) throws Exception {
 
             Long count = counts.get(timestamp);
-
             if (count == null) return;
-
             if (count > THRESHOLD) {
-
                 out.collect(String.format(
                         "{\"alert\":\"traffic_spike\"," +
                         "\"locationId\":%d," +
@@ -89,7 +65,6 @@ public class TraficSpikeDetection {
                         THRESHOLD
                 ));
             }
-
             counts.remove(timestamp);
         }
     }
@@ -98,8 +73,7 @@ public class TraficSpikeDetection {
 
         String bootstrap = Common.bootstrap(args);
 
-        StreamExecutionEnvironment env =
-                StreamExecutionEnvironment.getExecutionEnvironment();
+        StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
 
         env.enableCheckpointing(10_000);
 
@@ -120,11 +94,7 @@ public class TraficSpikeDetection {
                 .process(new Detector());
 
         alerts.print();
-
-        alerts.sinkTo(
-                Common.stringSink(bootstrap, "taxi-traffic-alerts")
-        );
-
+        alerts.sinkTo(Common.stringSink(bootstrap, "taxi-traffic-alerts"));
         env.execute("Taxi Traffic Spike Detection");
     }
 }

@@ -58,7 +58,7 @@ public class LocationInactivityDetection {
             out.collect(String.format(
                     "{\"alert\":\"location_inactive\"," +
                     "\"locationId\":%d," +
-                    "\"inactiveForMinutes\":15," +
+                    "\"inactiveForMinutes\":10," +
                     "\"lastRideTimestamp\":%d}",
                     ctx.getCurrentKey(),
                     timestamp - INACTIVITY_MS
