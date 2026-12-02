@@ -1,0 +1,3 @@
+:root { font-family: Inter, Arial, sans-serif; color: #dfe5ed; background: #11161d; font-synthesis: none; text-rendering: optimizeLegibility; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
