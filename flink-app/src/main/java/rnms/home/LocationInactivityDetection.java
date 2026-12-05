@@ -76,7 +76,7 @@ public class LocationInactivityDetection {
         env.enableCheckpointing(10_000);
 
         WatermarkStrategy<TaxiEvent> watermarks = WatermarkStrategy
-                        .<TaxiEvent>forBoundedOutOfOrderness(Duration.ofMinutes(10))
+                        .<TaxiEvent>forBoundedOutOfOrderness(Duration.ofHours(1))
                         .withTimestampAssigner((e, ts) -> e.timestamp)
                         .withIdleness(Duration.ofSeconds(10));
 

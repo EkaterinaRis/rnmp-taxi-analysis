@@ -6,6 +6,7 @@ import org.apache.flink.connector.kafka.sink.KafkaSink;
 import org.apache.flink.connector.kafka.source.KafkaSource;
 import org.apache.flink.connector.kafka.source.enumerator.initializer.OffsetsInitializer;
 import org.apache.flink.formats.json.JsonDeserializationSchema;
+import org.apache.flink.formats.json.JsonSerializationSchema;
 
 import org.apache.flink.api.common.serialization.DeserializationSchema;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
@@ -58,6 +59,16 @@ public final class Common {
                 .setRecordSerializer(KafkaRecordSerializationSchema.builder()
                         .setTopic(topic)
                         .setValueSerializationSchema(new SimpleStringSchema())
+                        .build())
+                .build();
+    }
+
+    public static KafkaSink<TaxiEvent> taxiEventSink(String bootstrap, String topic) {
+        return KafkaSink.<TaxiEvent>builder()
+                .setBootstrapServers(bootstrap)
+                .setRecordSerializer(KafkaRecordSerializationSchema.<TaxiEvent>builder()
+                        .setTopic(topic)
+                        .setValueSerializationSchema(new JsonSerializationSchema<TaxiEvent>())
                         .build())
                 .build();
     }

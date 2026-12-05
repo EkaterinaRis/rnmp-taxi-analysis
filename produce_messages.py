@@ -5,6 +5,10 @@ from datetime import timezone
 import pandas as pd
 from kafka import KafkaProducer
 
+MAX_REORDER_SPAN_MS = 50 * 60 * 1000
+MAX_EVENT_GAP_MS = 60 * 1000
+
+
 def event_timestamp(value):
     timestamp = pd.Timestamp(value)
     if timestamp.tzinfo is None:
@@ -13,7 +17,7 @@ def event_timestamp(value):
         timestamp = timestamp.tz_convert(timezone.utc)
     return int(timestamp.timestamp() * 1000)
 
-def make_record(row):
+def make_record(row, replay_timestamp):
     record = {}
     for key, value in row.items():
         if isinstance(value, pd.Timestamp):
@@ -25,7 +29,15 @@ def make_record(row):
         else:
             record[key] = value
 
-    record["timestamp"] = event_timestamp(row["tpep_pickup_datetime"])
+    timestamp_offset_ms = replay_timestamp - event_timestamp(row["tpep_pickup_datetime"])
+    record["timestamp"] = replay_timestamp
+    if timestamp_offset_ms:
+        for field in ("tpep_pickup_datetime", "tpep_dropoff_datetime"):
+            if record[field] is not None:
+                record[field] = (
+                    pd.Timestamp(record[field])
+                    + pd.Timedelta(milliseconds=timestamp_offset_ms)
+                ).isoformat()
     return record
 
 def reordered(batch):
@@ -62,9 +74,11 @@ def main():
     parser.add_argument("--speedup", type=float, default=60,
                         help="Event-time playback multiplier (60 means 1 hour/minute).")
     parser.add_argument("--reorder-buffer", type=int, default=20,
-                        help="Records per batch; the earliest record is sent last.")
+                        help="Maximum records per batch; the earliest record is sent last.")
     parser.add_argument("--late-delay", type=float, default=0.25,
                         help="Extra processing-time delay in seconds for each late record.")
+    parser.add_argument("--once", action="store_true",
+                        help="Replay the parquet file once instead of continuously.")
     args = parser.parse_args()
 
     if args.speedup <= 0:
@@ -76,27 +90,52 @@ def main():
 
     df = pd.read_parquet("yellow_tripdata_2026-09.parquet")
     df = df.sort_values("tpep_pickup_datetime", kind="stable")
+    event_time_offsets = (
+        pd.to_datetime(df["tpep_pickup_datetime"], utc=True)
+        .diff()
+        .dt.total_seconds()
+        .mul(1000)
+        .clip(lower=0, upper=MAX_EVENT_GAP_MS)
+        .fillna(0)
+        .astype("int64")
+        .cumsum()
+        .to_numpy()
+    )
+    cycle_duration_ms = int(event_time_offsets[-1]) + 1
+    cycle_start_timestamp = int(time.time() * 1000)
     producer = KafkaProducer(bootstrap_servers=args.bootstrap)
-    batch = []
     latest_event_timestamp = None
 
     try:
-        for _, row in df.iterrows():
-            batch.append(make_record(row))
-            if len(batch) < args.reorder_buffer:
-                continue
+        while True:
+            batch = []
+            for (_, row), event_time_offset in zip(df.iterrows(), event_time_offsets):
+                record = make_record(row, cycle_start_timestamp + int(event_time_offset))
+                if batch and record["timestamp"] - batch[0]["timestamp"] > MAX_REORDER_SPAN_MS:
+                    latest_event_timestamp = send_batch(
+                        producer, batch, args.topic, args.speedup, args.late_delay,
+                        latest_event_timestamp
+                    )
+                    batch.clear()
 
-            latest_event_timestamp = send_batch(
-                producer, batch, args.topic, args.speedup, args.late_delay,
-                latest_event_timestamp
-            )
-            batch.clear()
+                batch.append(record)
+                if len(batch) < args.reorder_buffer:
+                    continue
 
-        if batch:
-            send_batch(
-                producer, batch, args.topic, args.speedup, args.late_delay,
-                latest_event_timestamp
-            )
+                latest_event_timestamp = send_batch(
+                    producer, batch, args.topic, args.speedup, args.late_delay,
+                    latest_event_timestamp
+                )
+                batch.clear()
+
+            if batch:
+                latest_event_timestamp = send_batch(
+                    producer, batch, args.topic, args.speedup, args.late_delay,
+                    latest_event_timestamp
+                )
+            if args.once:
+                break
+            cycle_start_timestamp += cycle_duration_ms
     finally:
         producer.close()
 

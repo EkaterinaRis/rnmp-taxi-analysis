@@ -13,13 +13,15 @@ public class ReadAndPrint {
         DataStream<TaxiEvent> rides = env.fromSource(
                 Common.taxiSource(Common.bootstrap(args), "demo-step1"),
                 WatermarkStrategy
-                        .<TaxiEvent>forBoundedOutOfOrderness(Duration.ofMinutes(15))
+                        .<TaxiEvent>forBoundedOutOfOrderness(Duration.ofHours(1))
                         .withTimestampAssigner((event, timestamp) -> event.timestamp),
                 "rides");
 
         rides.print();
-    //            .filter(e -> e.PULocationID == 126 || e.DOLocationID == 126)
-
+        rides.sinkTo(Common.taxiEventSink(
+                Common.bootstrap(args),
+                "taxi-raw-rides"
+        ));
         env.execute("Step 1 - read and print");
     }
 }

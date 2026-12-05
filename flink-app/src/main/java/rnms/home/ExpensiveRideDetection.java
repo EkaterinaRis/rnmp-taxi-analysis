@@ -49,6 +49,7 @@ public class ExpensiveRideDetection {
                 Collector<String> out) throws Exception {
 
             if (!Double.isFinite(e.fare_amount) ||
+                    !Double.isFinite(e.trip_distance) ||
                     e.fare_amount <= 0) {
                 return;
             }
@@ -59,7 +60,6 @@ public class ExpensiveRideDetection {
             if (count == null) count = 0L;
             if (sum == null) sum = 0.0;
 
-            // Compare against previous rides, not the current ride.
             if (count >= MIN_RIDES) {
 
                 double average = sum / count;
@@ -86,8 +86,6 @@ public class ExpensiveRideDetection {
                     ));
                 }
             }
-
-            // Update historical average.
             rideCount.update(count + 1);
             totalFare.update(sum + e.fare_amount);
         }
