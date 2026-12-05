@@ -6,4 +6,4 @@ cd "$(dirname "$0")"
 docker compose up -d --wait
 
 echo "Kafka is up on localhost:9092. Producing to topic 'rides' (Ctrl+C to stop)..."
-exec ./run.sh produce_messages.py
+exec ./run.sh produce_messages.py --speedup 60 --reorder-buffer 20 --late-delay 0.25
