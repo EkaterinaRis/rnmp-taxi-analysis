@@ -8,7 +8,6 @@ from kafka import KafkaProducer
 MAX_REORDER_SPAN_MS = 50 * 60 * 1000
 MAX_EVENT_GAP_MS = 60 * 1000
 
-
 def event_timestamp(value):
     timestamp = pd.Timestamp(value)
     if timestamp.tzinfo is None:
@@ -59,6 +58,7 @@ def send_batch(producer, batch, topic, speedup, late_delay, latest_event_timesta
         location_id = record["PULocationID"]
         if location_id is None:
             raise ValueError("A ride has no PULocationID to use as its Kafka key")
+        print(record)
         producer.send(
             topic=topic,
             key=str(int(location_id)).encode("utf-8"),
@@ -89,6 +89,7 @@ def main():
         parser.error("--late-delay cannot be negative")
 
     df = pd.read_parquet("yellow_tripdata_2026-09.parquet")
+    df = df[df["tpep_pickup_datetime"].dt.date == pd.Timestamp("2026-09-01").date()]
     df = df.sort_values("tpep_pickup_datetime", kind="stable")
     event_time_offsets = (
         pd.to_datetime(df["tpep_pickup_datetime"], utc=True)
